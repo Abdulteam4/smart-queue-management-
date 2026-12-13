@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Queue Admin</title>
+<style>
+body{
+  margin:0;
+  font-family:"Segoe UI", Arial, sans-serif;
+  background:linear-gradient(135deg,#5f6ee4,#9b5cf7);
+  color:#f9fafb;
+}
+.container{
+  max-width:720px;
+  margin:50px auto;
+  background:radial-gradient(circle at top,#3b3b92,#292854);
+  padding:30px 36px;
+  border-radius:26px;
+  box-shadow:0 24px 60px rgba(0,0,0,0.45);
+}
+h1{ margin-top:0; }
+h2{ margin-top:24px; margin-bottom:10px; }
+label{ display:block; margin:10px 0 4px; }
+input{
+  padding:8px 10px;
+  border-radius:10px;
+  border:none;
+  margin-bottom:10px;
+}
+button{
+  background:#00f5a0;
+  border:none;
+  padding:10px 18px;
+  border-radius:999px;
+  font-weight:600;
+  cursor:pointer;
+  margin:8px 8px 0 0;
+}
+button.secondary{
+  background:#64748b;
+  color:#f9fafb;
+}
+.status{ margin-top:18px; font-size:15px; }
+table{
+  width:100%;
+  border-collapse:collapse;
+  margin-top:10px;
+}
+th, td{
+  border-bottom:1px solid rgba(148,163,184,0.4);
+  padding:6px 4px;
+  font-size:14px;
+  text-align:left;
+}
+th{
+  font-weight:600;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Admin Panel</h1>
+
+  <!-- queue info -->
+  <div>
+    <p><b>Now Serving:</b> <span id="nowServing">--</span></p>
+    <p><b>Last Token Issued:</b> <span id="lastToken">--</span></p>
+  </div>
+
+  <!-- only Next + Reset -->
+  <button onclick="nextToken()">Next</button>
+  <button onclick="resetQueue()">Reset Day</button>
+
+  <!-- service time -->
+  <h2>Service Time Settings</h2>
+  <label>Average time per person (minutes)</label>
+  <input id="minutesPerPerson" type="number" placeholder="2">
+  <button onclick="saveMinutes()">Save Time</button>
+
+  <!-- track token for admin -->
+  <h2>Track Token (Admin)</h2>
+  <p>
+    Token Number:
+    <input id="adminTrackInput" type="number" style="width:120px;margin-left:10px;">
+    <button class="secondary" onclick="adminTrackToken()">Check</button>
+  </p>
+  <p>People Before Token: <b id="adminBefore">--</b></p>
+  <p>Estimated Time: <b id="adminTime">-- mins</b></p>
+
+  <h2>Session Settings</h2>
+  <label>Morning Session</label>
+  <input id="morning" placeholder="9 AM – 1 PM">
+  <label>Evening Session</label>
+  <input id="evening" placeholder="4 PM – 7 PM">
+  <button onclick="saveSession()">Save Session</button>
+
+  <h2>Today Status</h2>
+  <label>Today</label>
+  <input id="todayText" placeholder="Working Day">
+  <label>Staff Available (true / false)</label>
+  <input id="staffAvailable" placeholder="true">
+  <button onclick="saveToday()">Save Today</button>
+
+  <h2>User Details</h2>
+  <button onclick="loadUsers()">Refresh Users</button>
+  <table id="userTable">
+    <thead>
+      <tr>
+        <th>Token</th>
+        <th>Name</th>
+        <th>Age</th>
+        <th>Phone</th>
+        <th>Address</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div class="status" id="msg"></div>
+</div>
+
+<script>
+const API = "http://localhost:3000";
+
+async function loadStatus(){
+  const res = await fetch(API + "/api/queue-status");
+  const data = await res.json();
+  document.getElementById("nowServing").innerText = data.nowServing;
+  document.getElementById("lastToken").innerText = data.lastToken;
+  document.getElementById("minutesPerPerson").value = data.minutesPerPerson || 2;
+
+  const sRes = await fetch(API + "/api/session");
+  const sData = await sRes.json();
+  document.getElementById("morning").value = sData.morning;
+  document.getElementById("evening").value = sData.evening;
+
+  const tRes = await fetch(API + "/api/today-status");
+  const tData = await tRes.json();
+  document.getElementById("todayText").value = tData.today;
+  document.getElementById("staffAvailable").value = tData.staffAvailable ? "true" : "false";
+
+  await loadUsers();
+}
+
+async function nextToken(){
+  const res = await fetch(API + "/api/admin/next",{ method:"POST" });
+  const data = await res.json();
+  document.getElementById("nowServing").innerText = data.nowServing;
+  document.getElementById("lastToken").innerText = data.lastToken;
+  document.getElementById("msg").innerText = "Moved to next token.";
+}
+
+async function resetQueue(){
+  const res = await fetch(API + "/api/admin/reset",{ method:"POST" });
+  const data = await res.json();
+  document.getElementById("nowServing").innerText = data.nowServing;
+  document.getElementById("lastToken").innerText = data.lastToken;
+  document.getElementById("adminBefore").innerText = "--";
+  document.getElementById("adminTime").innerText = "-- mins";
+  await loadUsers();
+  document.getElementById("msg").innerText = "Queue reset for new day.";
+}
+
+async function saveMinutes(){
+  const mins = document.getElementById("minutesPerPerson").value;
+  if (!mins){
+    alert("Enter minutes per person.");
+    return;
+  }
+  const res = await fetch(API + "/api/admin/settings/time-per-person", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ minutes: mins })
+  });
+  const data = await res.json();
+  document.getElementById("msg").innerText =
+    "Time per person set to " + data.minutesPerPerson + " minutes.";
+}
+
+async function saveSession(){
+  const morning = document.getElementById("morning").value;
+  const evening = document.getElementById("evening").value;
+  await fetch(API + "/api/admin/session", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ morning, evening })
+  });
+  document.getElementById("msg").innerText = "Session updated.";
+}
+
+async function saveToday(){
+  const today = document.getElementById("todayText").value;
+  const staffAvailable = document.getElementById("staffAvailable").value === "true";
+  await fetch(API + "/api/admin/today-status", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ today, staffAvailable })
+  });
+  document.getElementById("msg").innerText = "Today status updated.";
+}
+
+async function loadUsers(){
+  const res = await fetch(API + "/api/admin/users");
+  const data = await res.json();
+  const tbody = document.querySelector("#userTable tbody");
+  tbody.innerHTML = "";
+  data.forEach(u => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${u.token}</td>
+      <td>${u.name || ""}</td>
+      <td>${u.age || ""}</td>
+      <td>${u.phone || ""}</td>
+      <td>${u.address || ""}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// admin track token
+async function adminTrackToken(){
+  const tokenStr = document.getElementById("adminTrackInput").value;
+  const token = parseInt(tokenStr, 10);
+  if(!token){
+    alert("Please enter a valid token number.");
+    return;
+  }
+  const res = await fetch(API + "/api/track-token/" + token);
+  const data = await res.json();
+  document.getElementById("adminBefore").innerText = data.peopleBefore;
+  document.getElementById("adminTime").innerText = data.estTimeMins + " mins";
+}
+
+window.addEventListener("load", loadStatus);
+</script>
+</body>
+</html>

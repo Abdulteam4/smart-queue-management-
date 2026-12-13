@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Smart Queue Management</title>
+
+<style>
+body{
+    margin:0;
+    font-family:"Segoe UI", Arial, sans-serif;
+    background:linear-gradient(135deg,#5f6ee4,#9b5cf7);
+    color:#f9fafb;
+}
+.header{
+    padding:24px 30px 10px;
+    color:#ffffff;
+    font-size:28px;
+    font-weight:600;
+}
+.tabs{
+    display:flex;
+    padding:0 30px 25px;
+    gap:12px;
+}
+.tabs button{
+    background:rgba(15,23,42,0.25);
+    border:none;
+    padding:12px 26px;
+    font-size:16px;
+    cursor:pointer;
+    color:#e5e7eb;
+    border-radius:999px;
+    transition:background 0.2s,color 0.2s,transform 0.1s;
+}
+.tabs button.active{
+    color:#0f172a;
+    background:#00f5a0;
+    font-weight:600;
+    transform:translateY(-1px);
+}
+.tabs button:hover{
+    background:rgba(15,23,42,0.35);
+}
+.content{
+    padding:30px;
+    display:flex;
+    justify-content:center;
+}
+.card{
+    background:radial-gradient(circle at top,#3b3b92,#292854);
+    border-radius:32px;
+    padding:40px 60px;
+    box-shadow:0 24px 60px rgba(0,0,0,0.45);
+    max-width:900px;
+    width:100%;
+    color:#e5e7eb;
+}
+.card h2{
+    margin-top:0;
+    font-size:32px;
+    color:#ffffff;
+    display:flex;
+    align-items:center;
+    gap:12px;
+}
+hr{
+    border:none;
+    border-top:1px solid rgba(148,163,184,0.4);
+    margin:18px 0 28px;
+}
+p{
+    font-size:18px;
+    line-height:1.8;
+    margin:6px 0;
+}
+p b{
+    color:#f9fafb;
+}
+input{
+    padding:6px 10px;
+    border-radius:8px;
+    border:none;
+}
+.btn{
+    background:#00f5a0;
+    border:none;
+    padding:14px 32px;
+    color:#052e16;
+    border-radius:999px;
+    font-size:18px;
+    cursor:pointer;
+    box-shadow:0 14px 30px rgba(0,245,160,0.4);
+    font-weight:600;
+    margin-top:20px;
+}
+.btn.secondary{
+    background:#64748b;
+    color:#f9fafb;
+}
+.btn:hover{
+    opacity:0.9;
+}
+.section{ display:none; }
+.section.active{ display:block; }
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    🏦 Smart Queue Management
+</div>
+
+<div class="tabs">
+    <button class="active" onclick="show('queue',this)">Queue Status</button>
+    <button onclick="show('token',this)">Book Token</button>
+    <button onclick="show('session',this)">Session</button>
+    <button onclick="show('about',this)">About</button>
+    <button onclick="show('today',this)">Today Status</button>
+    <button onclick="show('track',this)">Track Token</button>
+</div>
+
+<div class="content">
+    <div class="card">
+
+        <!-- QUEUE -->
+        <div id="queue" class="section active">
+            <h2>📊 Queue Status</h2>
+            <hr>
+            <p><b>Now Serving:</b> <span id="qsNow">--</span></p>
+            <p><b>Total Waiting:</b> <span id="qsWait">--</span></p>
+        </div>
+
+        <!-- TOKEN -->
+        <div id="token" class="section">
+            <h2>🎟️ Book Token</h2>
+            <hr>
+
+            <p>Enter your details:</p>
+            <p>Name: <input id="uName"></p>
+            <p>Age: <input id="uAge" type="number"></p>
+            <p>Phone: <input id="uPhone"></p>
+            <p>Address: <input id="uAddress" style="width:60%;"></p>
+
+            <p style="margin-top:10px;">Your Token: <b id="tokenNo">--</b></p>
+            <p id="saveMsg"
+               style="color:#22c55e;font-size:16px;margin-top:6px;font-weight:500;">
+            </p>
+
+            <button class="btn" onclick="getToken()">Get Token</button>
+            <button class="btn secondary" style="margin-left:10px;" onclick="clearForm()">
+                Clear
+            </button>
+        </div>
+
+        <!-- SESSION -->
+        <div id="session" class="section">
+            <h2>🌅 Session</h2>
+            <hr>
+            <p>Morning: <b id="sessMorning">--</b></p>
+            <p>Evening: <b id="sessEvening">--</b></p>
+        </div>
+
+        <!-- ABOUT -->
+        <div id="about" class="section">
+            <h2>🏥 About Organization</h2>
+            <hr>
+            <p>
+                Smart Queue Management System is designed
+                for banks and hospitals to minimize waiting
+                time and improve service efficiency.
+            </p>
+        </div>
+
+        <!-- TODAY -->
+        <div id="today" class="section">
+            <h2>📢 Current Information</h2>
+            <hr>
+            <p><b>Today:</b> <span id="todayText">--</span></p>
+            <p><b>Staff Available:</b> <span id="todayStaff">--</span></p>
+        </div>
+
+        <!-- TRACK -->
+        <div id="track" class="section">
+            <h2>📍 Track Your Token</h2>
+            <hr>
+
+            <p>
+              Enter Your Token:
+              <input id="trackInput" type="number" style="margin-left:10px;width:120px;">
+              <button class="btn secondary" style="margin-left:10px;"
+                      onclick="trackExistingToken()">Check</button>
+            </p>
+
+            <p>Your Token Number: <b id="trackTokenDisplay">--</b></p>
+            <p>People Before You: <b id="before">--</b></p>
+            <p>Estimated Time: <b id="time">-- mins</b></p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const API = "http://localhost:3000";
+
+// LOADERS
+async function loadQueueStatus() {
+  const res = await fetch(API + "/api/queue-status");
+  const data = await res.json();
+  document.getElementById("qsNow").innerText = data.nowServing;
+  document.getElementById("qsWait").innerText = data.totalWaiting;
+}
+
+async function loadSession() {
+  const res = await fetch(API + "/api/session");
+  const data = await res.json();
+  document.getElementById("sessMorning").innerText = data.morning;
+  document.getElementById("sessEvening").innerText = data.evening;
+}
+
+async function loadToday() {
+  const res = await fetch(API + "/api/today-status");
+  const data = await res.json();
+  document.getElementById("todayText").innerText = data.today;
+  document.getElementById("todayStaff").innerText = data.staffAvailable ? "Yes" : "No";
+}
+
+// TABS
+function show(id,btn){
+    let sections=document.querySelectorAll(".section");
+    let tabs=document.querySelectorAll(".tabs button");
+
+    sections.forEach(s=>s.classList.remove("active"));
+    tabs.forEach(t=>t.classList.remove("active"));
+
+    document.getElementById(id).classList.add("active");
+    btn.classList.add("active");
+
+    if (id === "queue") loadQueueStatus();
+    if (id === "session") loadSession();
+    if (id === "today") loadToday();
+}
+
+// ACTIONS
+async function getToken(){
+  const name = document.getElementById("uName").value;
+  const age = document.getElementById("uAge").value;
+  const phone = document.getElementById("uPhone").value;
+  const address = document.getElementById("uAddress").value;
+
+  if(!name || !phone){
+    document.getElementById("saveMsg").innerText =
+      "Please enter at least your name and phone number.";
+    return;
+  }
+
+  const res = await fetch(API + "/api/book-token", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ name, age, phone, address })
+  });
+  const data = await res.json();
+
+  document.getElementById("tokenNo").innerText = data.token;
+  document.getElementById("trackTokenDisplay").innerText = data.token;
+  document.getElementById("before").innerText = data.peopleBefore;
+  document.getElementById("time").innerText = data.estTimeMins + " mins";
+
+  document.getElementById("saveMsg").innerText =
+    "Registration successful. Your token number is " + data.token + ".";
+
+  loadQueueStatus();
+}
+
+function clearForm(){
+  document.getElementById("uName").value = "";
+  document.getElementById("uAge").value = "";
+  document.getElementById("uPhone").value = "";
+  document.getElementById("uAddress").value = "";
+  document.getElementById("tokenNo").innerText = "--";
+  document.getElementById("saveMsg").innerText = "";
+  document.getElementById("trackTokenDisplay").innerText = "--";
+  document.getElementById("before").innerText = "--";
+  document.getElementById("time").innerText = "-- mins";
+  document.getElementById("trackInput").value = "";
+}
+
+async function trackExistingToken(){
+  const tokenStr = document.getElementById("trackInput").value;
+  const token = parseInt(tokenStr, 10);
+
+  if (!token){
+    alert("Please enter a valid token number.");
+    return;
+  }
+
+  const res = await fetch(API + "/api/track-token/" + token);
+  const data = await res.json();
+
+  document.getElementById("trackTokenDisplay").innerText = token;
+  document.getElementById("before").innerText = data.peopleBefore;
+  document.getElementById("time").innerText = data.estTimeMins + " mins";
+}
+
+// initial load
+window.addEventListener("load", () => {
+  loadQueueStatus();
+  loadSession();
+  loadToday();
+});
+</script>
+
+</body>
+</html>
